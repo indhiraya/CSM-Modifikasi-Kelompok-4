@@ -344,7 +344,7 @@ Implementasi ada pada [`CSMPerantara.c`](CSMPerantara.c) (bahasa C). Komponen ut
 | `dfs()` | Mencari rute dari baris ER ke baris NR dengan maksimal `MAXHOP` langkah. Langkah pertama dikunci pada kolom $j$ sel ER, langkah berikutnya hanya lewat baris Satisfied |
 | `record()` | Menghitung $TU$ suatu rute dan menyimpannya bila lebih baik |
 | `better()` | Aturan pembanding rute: Diff terkecil, TC baris tujuan terbesar, rute terpendek, baris ER terkecil |
-| `runFolder()` | Menjalankan semua file `.txt` dalam satu folder dan menulis hasil serta ringkasan ke `csmBaru.txt` |
+| `runFolder()` | Menjalankan semua file `.txt` dalam satu folder dan menulis hasil serta ringkasan ke `csmBaruBatas.txt` |
 
 Potongan inti penghitungan Diff berantai:
 
@@ -366,8 +366,8 @@ Jika baris tujuan berstatus NR, rute dicatat. Jika berstatus Satisfied dan jumla
 Catatan kesesuaian dengan metode pada bagian 3:
 
 - Aturan seri (`better()`) dan rumus $TU$ (`record()`) sama dengan bagian 3.4.
-- Aturan batas biaya (bagian 3.3) tidak ditulis terpisah di kode. Program memeriksa semua rute, dan karena aturan tersebut tidak mengubah rute yang terpilih, hasilnya sama.
-- Konstanta `MAXHOP` mengatur panjang rute: `1` hanya rute langsung, `2` satu baris perantara (default), `3` dua baris perantara.
+- Aturan batas biaya (bagian 3.3) diatur dengan konstanta `BATAS` (default `1`, aktif). Untuk tiap sel ER, program lebih dulu menghitung $B$ dari rute langsung, lalu mencoret baris perantara yang biaya titipnya melebihi $B$. Nilai $B$ dan baris yang dicoret dicetak pada `STEP 4`. Kompilasi dengan `-DBATAS=0` untuk mematikan aturan ini.
+- Konstanta `MAXHOP` mengatur panjang rute: `1` hanya rute langsung, `2` satu baris perantara, `3` sampai dua baris perantara (default). Hasil pada bagian 10 diperoleh dengan pengaturan default.
 
 ---
 
@@ -518,14 +518,17 @@ Contoh 3×4 di atas tidak memerlukan pencoretan karena hanya ada satu baris Sati
 Dibutuhkan GCC (MinGW pada Windows).
 
 ```bash
-# CSM-Perantara, satu baris perantara (default, MAXHOP=2)
+# CSM-Perantara (default: MAXHOP=3, aturan batas biaya aktif)
 gcc -O2 -o csm_perantara CSMPerantara.c
 
 # Hanya rute langsung (MAXHOP=1)
 gcc -O2 -DMAXHOP=1 -o csm_langsung CSMPerantara.c
 
-# Rute sampai dua baris perantara (MAXHOP=3)
-gcc -O2 -DMAXHOP=3 -o csm_hop3 CSMPerantara.c
+# Satu baris perantara (MAXHOP=2)
+gcc -O2 -DMAXHOP=2 -o csm_hop2 CSMPerantara.c
+
+# Tanpa aturan batas biaya (semua rute diperiksa)
+gcc -O2 -DBATAS=0 -o csm_tanpa_batas CSMPerantara.c
 ```
 
 ### 9.2 Menjalankan
@@ -539,11 +542,11 @@ Menu program:
 ```text
 1 = Default (input.txt)
 2 = Custom (ketik nama file)
-3 = Semua file .txt dalam satu folder (hasil -> csmBaru.txt)
+3 = Semua file .txt dalam satu folder (hasil -> csmBaruBatas.txt)
 4 = Exit
 ```
 
-Untuk menjalankan seluruh 69 dataset sekaligus, pilih `3`, lalu ketik nama folder, misalnya `69`. Hasil lengkap semua iterasi dan ringkasan TCC tiap file ditulis ke `csmBaru.txt`.
+Untuk menjalankan seluruh 69 dataset sekaligus, pilih `3`, lalu ketik nama folder, misalnya `69`. Hasil lengkap semua iterasi dan ringkasan TCC tiap file ditulis ke `csmBaruBatas.txt`.
 
 > **Penting:** nama folder/file **tidak boleh mengandung spasi** dan jangan diberi tanda kutip. Jalankan dari folder yang berisi folder `69`.
 
@@ -582,7 +585,7 @@ Contoh `G1_N01.txt`:
 
 ### 9.4 Format output
 
-Pada tiap iterasi program mencetak tabel biaya dan alokasi (`biaya [alokasi]`), supply, TC, TCS, TA, dan status tiap baris. Baris `STEP 4` memperlihatkan Diff langsung dan Diff berantai tiap sel ER. Baris `STEP 5` dan `STEP 6` menyebut sel terpilih, rute, dan jumlah unit. Pada akhir, program mencetak `TCC`.
+Pada tiap iterasi program mencetak tabel biaya dan alokasi (`biaya [alokasi]`), supply, TC, TCS, TA, dan status tiap baris. Baris `STEP 4` memperlihatkan Diff langsung dan Diff berantai tiap sel ER, serta nilai $B$ dan baris perantara yang dicoret. Baris `STEP 5` dan `STEP 6` menyebut sel terpilih, rute, dan jumlah unit. Pada akhir, program mencetak `TCC`.
 
 ---
 
@@ -1191,7 +1194,7 @@ Misalkan $m$ baris, $n$ kolom, dan $K$ jumlah iterasi. Perkiraan berikut berdasa
 | Total | $O(K\, m^2 n)$ | $O(K\, m^3 n^2)$ |
 | Ruang | $O(mn)$ | $O(mn)$ |
 
-Pada praktiknya jumlah sel ER yang berisi unit jauh lebih kecil dari $mn$, rute berantai hanya melalui baris Satisfied, dan aturan batas biaya mencoret baris perantara yang tidak mungkin lebih murah, sehingga waktu nyatanya sangat kecil. Menjalankan seluruh 69 dataset (termasuk menulis jejak iterasi ke `csmBaru.txt`) memerlukan sekitar 160-175 milidetik pada mesin kami.
+Pada praktiknya jumlah sel ER yang berisi unit jauh lebih kecil dari $mn$, rute berantai hanya melalui baris Satisfied, dan aturan batas biaya mencoret baris perantara yang tidak mungkin lebih murah, sehingga waktu nyatanya sangat kecil. Menjalankan seluruh 69 dataset (termasuk menulis jejak iterasi ke `csmBaruBatas.txt`) memerlukan sekitar 160-175 milidetik pada mesin kami.
 
 ---
 
@@ -1211,7 +1214,7 @@ Pada praktiknya jumlah sel ER yang berisi unit jauh lebih kecil dari $mn$, rute 
 .
 ├── 69/                 # 69 file dataset (G1_N01.txt ... G9_R5.txt)
 ├── img/                # gambar versi sebelumnya (belum memuat aturan batas biaya)
-├── CSMPerantara.c      # implementasi CSM-Perantara (MAXHOP dapat diatur)
+├── CSMPerantara.c      # implementasi CSM-Perantara (MAXHOP dan BATAS dapat diatur)
 └── README.md           # laporan ini
 ```
 
