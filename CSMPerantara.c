@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <dirent.h>
 
-/* semua keluaran program lewat OUT (layar atau file csmBaru.txt) */
+/* semua keluaran program lewat OUT (layar atau file csmBaruBatas.txt) */
 static FILE * OUT;
 #define printf(...) fprintf(OUT, __VA_ARGS__)
 
@@ -33,9 +33,22 @@ static FILE * OUT;
  *   MAXHOP = 1 -> sama seperti CSM asli (hanya langsung)
  *   MAXHOP = 2 -> ada 1 baris perantara (disarankan, mudah dihitung manual)
  *   MAXHOP = 3 -> ada 2 baris perantara (hampir selalu optimal, hitung manual lebih panjang)
+ *
+ * ATURAN BATAS BIAYA (BATAS = 1):
+ *   Untuk setiap sel ER (i, j):
+ *     B = Diff langsung terkecil dari sel tersebut (rute ER -> NR di kolom yang sama).
+ *   Untuk setiap baris Satisfied m yang akan dipakai sebagai perantara:
+ *     titip = c[m][j] - c[i][j]
+ *     JIKA titip > B  -> baris m dicoret untuk sel (i, j) ini, serahnya tidak dihitung.
+ *   (pada MAXHOP = 3 aturan yang sama dipakai pada biaya sementara tiap tahap)
+ *   Tanda yang dipakai ">" (bukan ">="), sehingga rute berantai yang seri dengan B tetap diperiksa
+ *   dan aturan seri better() tetap berlaku. BATAS = 0 -> aturan dimatikan (semua rute dicoba).
  */
 #ifndef MAXHOP
-#define MAXHOP 2
+#define MAXHOP 3
+#endif
+#ifndef BATAS
+#define BATAS 1
 #endif
 
 char inputName[100];
@@ -102,6 +115,16 @@ int better(Route * a, Route * b) {
 
 static Route cur;
 static Route * target; /* tempat menyimpan rute terbaik dari pencarian saat ini */
+static int maxhopNow = MAXHOP; /* batas panjang rute pada pencarian yang sedang berjalan */
+static int curB = 0, curBvalid = 0; /* batas B untuk sel ER yang sedang diperiksa */
+static int pruned[100], nPruned = 0; /* baris perantara yang dicoret oleh aturan batas */
+
+static void markPruned(int k) {
+  int x;
+  for (x = 0; x < nPruned; x++)
+    if (pruned[x] == k) return;
+  pruned[nPruned++] = k;
+}
 
 void record(int src, int dst) {
   int h, a;
@@ -127,7 +150,7 @@ void dfs(int r, int cost, int used, int src, int forcedCol) {
     cur.cost = c0;
     return;
   }
-  if (cur.len >= MAXHOP) return;
+  if (cur.len >= maxhopNow) return;
   if (cur.len > 0 && status[r] != 1) return;
   for (j = 0; j < col; j++) {
     int h, dup = 0;
@@ -138,6 +161,12 @@ void dfs(int r, int cost, int used, int src, int forcedCol) {
     if (dup) continue;
     for (k = 0; k < row; k++) {
       if (used & (1 << k)) continue;
+      /* ATURAN BATAS: baris Satisfied dicoret jika biaya sementara (titip) > B */
+      if (BATAS && curBvalid && status[k] == 1 &&
+        cost + matrix[k][j] - matrix[r][j] > curB) {
+        markPruned(k);
+        continue;
+      }
       cur.from[cur.len] = r;
       cur.to[cur.len] = k;
       cur.cl[cur.len] = j;
@@ -171,6 +200,21 @@ int chooseMove(Route * best) {
       memset( & chain, 0, sizeof(chain));
       memset( & cur, 0, sizeof(cur));
       target = & cell;
+      nPruned = 0;
+      curBvalid = 0;
+      curB = 0;
+      if (BATAS && MAXHOP >= 2) {
+        /* tahap 1: hanya rute langsung -> B = Diff langsung terkecil sel ini */
+        maxhopNow = 1;
+        dfs(i, 0, 1 << i, i, j);
+        if (cell.ok) {
+          curBvalid = 1;
+          curB = cell.cost;
+        }
+        memset( & cur, 0, sizeof(cur));
+      }
+      /* tahap 2: rute langsung + berantai, baris yang titipnya > B dicoret */
+      maxhopNow = MAXHOP;
       dfs(i, 0, 1 << i, i, j);
       /* tampilan: hitung ulang terbaik langsung (len=1) dan berantai (len>=2) */
       {
@@ -198,6 +242,14 @@ int chooseMove(Route * best) {
           printRoute( & chain);
           printf("]");
         } else printf(" | berantai = -");
+        if (BATAS) {
+          int x;
+          if (curBvalid) {
+            printf(" | B=%d, dicoret:", curB);
+            if (!nPruned) printf(" -");
+            for (x = 0; x < nPruned; x++) printf(" baris %d", pruned[x] + 1);
+          } else printf(" | B=- (tidak ada rute langsung, tanpa batas)");
+        }
       }
       if (cell.ok) {
         printf("  => Diff sel = %d\n", cell.cost);
@@ -305,7 +357,7 @@ int cmpName(const void * a, const void * b) {
   return strcmp((const char * ) a, (const char * ) b);
 }
 
-/* jalankan semua file .txt di sebuah folder, tulis semua langkah + ringkasan ke csmBaru.txt */
+/* jalankan semua file .txt di sebuah folder, tulis semua langkah + ringkasan ke csmBaruBatas.txt */
 void runFolder() {
   char folder[200], names[1000][100], path[320];
   int cnt = 0, i;
@@ -322,7 +374,7 @@ void runFolder() {
   }
   while ((e = readdir(d)) != NULL && cnt < 1000) {
     size_t L = strlen(e -> d_name);
-    if (L > 4 && L < 100 && strcmp(e -> d_name + L - 4, ".txt") == 0 && strcmp(e -> d_name, "csmBaru.txt") != 0)
+    if (L > 4 && L < 100 && strcmp(e -> d_name + L - 4, ".txt") == 0 && strcmp(e -> d_name, "csmBaru.txt") != 0 && strcmp(e -> d_name, "csmBaruBatas.txt") != 0)
       strcpy(names[cnt++], e -> d_name);
   }
   closedir(d);
@@ -331,9 +383,9 @@ void runFolder() {
     return;
   }
   qsort(names, cnt, 100, cmpName);
-  f = fopen("csmBaru.txt", "w");
+  f = fopen("csmBaruBatas.txt", "w");
   if (f == NULL) {
-    printf("Tidak bisa membuat csmBaru.txt\n");
+    printf("Tidak bisa membuat csmBaruBatas.txt\n");
     return;
   }
   for (i = 0; i < cnt; i++) {
@@ -351,13 +403,13 @@ void runFolder() {
     else fprintf(f, "%-30s TCC = %d\n", names[i], tcc[i]);
   }
   fclose(f);
-  printf("Selesai. Hasil ada di csmBaru.txt\n");
+  printf("Selesai. Hasil ada di csmBaruBatas.txt\n");
 }
 
 int main() {
   int option = 0;
   OUT = stdout;
-  printf("What is your input-file's name?\n1 = Default (input.txt)\n2 = Custom\n3 = Semua file .txt dalam satu folder (hasil -> csmBaru.txt)\n4 = Exit\n");
+  printf("What is your input-file's name?\n1 = Default (input.txt)\n2 = Custom\n3 = Semua file .txt dalam satu folder (hasil -> csmBaruBatas.txt)\n4 = Exit\n");
   printf("Option = ");
   scanf("%d", & option);
   if (option == 4) return 0;
