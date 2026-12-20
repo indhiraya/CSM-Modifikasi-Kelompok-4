@@ -187,46 +187,60 @@ Suku $s_{\min}(p)$ diperlukan karena biaya serah bisa **negatif** setelah ada pe
 
 ## 4. Flowchart
 
-Kotak biru adalah langkah baru (rute berantai), kotak hijau adalah aturan batas biaya yang menghemat pencarian. Langkah 6 sampai 8 diulang untuk setiap sel ER.
+Flowchart terdiri atas dua panel. Panel (a) adalah prosedur utama, panel (b) merinci Langkah 6 sampai 8 yang diulang untuk setiap sel ER. Langkah baru CSM-Perantara ditandai warna biru dan bingkai tebal (kotak proses baru digambar berbingkai ganda). Nomor langkah pada flowchart sama dengan nomor pada daftar langkah (bagian 5) dan pseudocode (bagian 6).
+
+**(a) Prosedur utama**
 
 ```mermaid
 flowchart TD
-    START([Mulai]) --> S1["1. Input m, n, biaya C, supply S, demand D"]
-    S1 --> S2["2. Hitung TC dan TCS tiap baris"]
-    S2 --> S3["3. Pilih FLC tiap kolom (biaya terkecil; seri: TC terbesar), alokasikan demand ke FLC"]
-    S3 --> S4["4. Hitung TA: TA > S → ER, TA < S → NR, TA = S → Satisfied"]
-    S4 --> S5{"5. ER = 0?"}
-    S5 -- Ya --> S14["14. Hitung total biaya transportasi (TCC)"]
+    START([Mulai]) --> S1["Langkah 1: Input m, n, C, S, D"]
+    S1 --> S2["Langkah 2: Hitung TC_i dan TCS_i"]
+    S2 --> S3["Langkah 3: Alokasikan D_j ke sel FLC (seri: TC terbesar)"]
+    S3 --> S4["Langkah 4: Hitung TA_i dan status baris (ER / NR / Satisfied)"]
+    S4 --> S5{"Langkah 5: Ada baris ER?"}
+    S5 -- Tidak --> S14["Langkah 14: Hitung TCC"]
     S14 --> FINISH([Selesai])
-    S5 -- Tidak --> S6["6. Untuk tiap sel ER (i,j) dengan X[i][j] > 0: Diff langsung = C[k][j] − C[i][j], B = Diff langsung terkecil"]
-    S6 --> Q{"Masih ada baris Satisfied p yang belum diperiksa?"}
-    Q -- Ya --> S7["7. Hitung titip = C[p][j] − C[i][j] dan s_min(p)"]
-    S7 --> S7C{"titip + s_min(p) > B?"}
-    S7C -- Ya --> S7A["7a. Coret baris p untuk sel ini"]
-    S7A --> Q
-    S7C -- Tidak --> S7B["7b. Diff berantai = titip + (C[k][j2] − C[p][j2]), k = NR, j2 ≠ j, X[p][j2] > 0"]
-    S7B --> Q
-    Q -- Tidak --> S8["8. Diff sel = min(B, Diff berantai)"]
-    S8 --> S9{"9. Ada Diff terkecil yang sama?"}
-    S9 -- Ya --> S9A["9a. Seri: TC baris tujuan terbesar → rute langsung → baris ER terkecil"]
+    S5 -- Ya --> S68[["Langkah 6 sampai 8: Evaluasi Diff setiap sel ER (panel b)"]]
+    S68 --> S9["Langkah 9: SDiff = Diff_cell terkecil"]
+    S9 --> Q9{"Beberapa sel memiliki SDiff yang sama?"}
+    Q9 -- Ya --> S9A["Langkah 9a: TC baris tujuan terbesar, lalu rute langsung, lalu indeks baris ER terkecil"]
     S9A --> S10
-    S9 -- Tidak --> S10["10. Pilih sel dengan Diff terkecil beserta rutenya"]
-    S10 --> S11["11. TU = min(kelebihan ER, kekurangan NR, isi sel yang melepas unit)"]
-    S11 --> S12{"12. Rute berantai?"}
-    S12 -- Ya --> S13A["13A. Pindahkan TU lewat 4 sel: ER → perantara → NR"]
-    S12 -- Tidak --> S13B["13B. Pindahkan TU langsung: FLC → SLC (2 sel)"]
+    Q9 -- Tidak --> S10["Langkah 10: Pilih sel dan rutenya"]
+    S10 --> S11["Langkah 11: TU = min(TA_i − S_i, S_k − TA_k, X_ij, X_pj2)"]
+    S11 --> S12{"Langkah 12: Rute berantai?"}
+    S12 -- Ya --> S13A[["Langkah 13A: Pindahkan TU lewat 4 sel (ER → perantara → NR)"]]
+    S12 -- Tidak --> S13B["Langkah 13B: Pindahkan TU langsung lewat 2 sel (FLC → SLC)"]
     S13A --> S4
     S13B --> S4
 
-    classDef baru fill:#cfe0f7,stroke:#3b6fb6,color:#000
-    classDef batas fill:#d5f0d5,stroke:#3a8a3a,color:#000
-    class S7,S7B,S12,S13A baru
-    class S7C,S7A batas
+    classDef baru fill:#cfe0f7,stroke:#3b6fb6,stroke-width:3px,color:#000
+    class S68,S12,S13A baru
+```
+
+**(b) Langkah 6 sampai 8 untuk satu sel ER**
+
+```mermaid
+flowchart TD
+    FROM([Dari Langkah 5]) --> S6["Langkah 6: Diff langsung = C_kj − C_ij ke setiap baris NR k, untuk sel ER (i,j) dengan X_ij > 0; B = Diff langsung terkecil"]
+    S6 --> Q{"Masih ada baris Satisfied p yang belum diperiksa untuk sel ini?"}
+    Q -- Ya --> S7[["Langkah 7: Hitung titip = C_pj − C_ij dan s_min(p)"]]
+    S7 --> S7A{"Langkah 7a: titip + s_min(p) > B?"}
+    S7A -- Ya --> CORET[["Coret baris p"]]
+    CORET --> Q
+    S7A -- Tidak --> S7B[["Langkah 7b: Diff_chain = titip + (C_kj2 − C_pj2), j2 ≠ j, X_pj2 > 0, k = baris NR"]]
+    S7B --> Q
+    Q -- Tidak --> S8[["Langkah 8: Diff_cell = min(B, semua Diff_chain)"]]
+    S8 --> TO([Ke Langkah 9])
+
+    classDef baru fill:#cfe0f7,stroke:#3b6fb6,stroke-width:3px,color:#000
+    class S7,S7A,CORET,S7B,S8 baru
 ```
 
 ---
 
 ## 5. Langkah-Langkah CSM-Perantara
+
+Nomor langkah di bawah sama dengan nomor kotak pada flowchart (bagian 4) dan label baris pada pseudocode (bagian 6).
 
 **Langkah 1:** Buat matriks TP seimbang berukuran $m \times n$.
 
@@ -272,61 +286,60 @@ Setelah unit dipindah, kembali ke Langkah 4. TA baris perantara tidak berubah ka
 
 ## 6. Pseudocode
 
-Bagian A dijalankan sekali di awal, bagian B diulang sampai tidak ada baris ER, dan bagian C menghitung hasil akhir.
+Setiap baris pseudocode diberi label nomor langkah yang sama dengan flowchart (bagian 4) dan daftar langkah (bagian 5). Bagian A (Langkah 1 sampai 3) dijalankan sekali di awal, bagian B (Langkah 4 sampai 13) diulang sampai tidak ada baris ER, dan bagian C (Langkah 14) menghitung hasil akhir.
 
 ```text
 INPUT  : matriks biaya C[i][j], supply S[i], demand D[j]
 OUTPUT : alokasi X[i][j] dan total biaya TCC
 
-A. PERSIAPAN (sama seperti CSM)
-1. UNTUK setiap baris i
-       TC[i]  <- jumlah biaya pada baris i
-       TCS[i] <- TC[i] x S[i]
-2. UNTUK setiap kolom j
-       FLC[j] <- baris dengan biaya terkecil di kolom j
-                 (jika seri, pilih baris dengan TC terbesar)
-       X[FLC[j]][j] <- D[j]                 // seluruh demand kolom j ke sel FLC
-3. UNTUK setiap baris i
-       TA[i] <- jumlah alokasi baris i
-       JIKA TA[i] > S[i] MAKA status[i] = ER
-       JIKA TA[i] < S[i] MAKA status[i] = NR
-       JIKA TA[i] = S[i] MAKA status[i] = SATISFIED
+A. PERSIAPAN (Langkah 1 sampai 3, sama seperti CSM)
+Langkah 1:  BACA m, n, C, S, D
+Langkah 2:  UNTUK setiap baris i
+                TC[i]  <- jumlah biaya pada baris i
+                TCS[i] <- TC[i] x S[i]
+Langkah 3:  UNTUK setiap kolom j
+                FLC[j] <- baris dengan biaya terkecil di kolom j
+                          (jika seri, pilih baris dengan TC terbesar)
+                X[FLC[j]][j] <- D[j]          // seluruh demand kolom j ke sel FLC
 
-B. ITERASI
-4. ULANGI SELAMA masih ada baris ER
-   4a. UNTUK setiap sel (i, j) dengan baris i = ER dan X[i][j] > 0
-         // rute 1: langsung (seperti CSM)
-         UNTUK setiap baris k = NR
-             Diff <- C[k][j] - C[i][j]
-         B <- Diff langsung terkecil sel ini
-         // rute 2: berantai lewat satu baris perantara (baru)
-         UNTUK setiap baris p = SATISFIED
-             titip <- C[p][j] - C[i][j]
-             smin  <- min (C[k][j2] - C[p][j2])   // untuk X[p][j2] > 0 dan k = NR
-             JIKA titip + smin > B MAKA coret baris p (lewati)
-             UNTUK setiap kolom j2 != j dengan X[p][j2] > 0
-                 UNTUK setiap baris k = NR
-                     Diff <- titip + (C[k][j2] - C[p][j2])
-         Diff sel <- Diff terkecil dari semua rute di atas
-   4b. Pilih sel dengan Diff terkecil beserta rutenya
-       (jika seri: baris tujuan k dengan TC terbesar, lalu rute langsung,
-        lalu baris ER dengan indeks terkecil)
-   4c. TU <- min (kelebihan baris i, kekurangan baris k, X[i][j],
-                  X[p][j2] jika rute berantai)
-   4d. JIKA rute langsung
-           X[i][j] <- X[i][j] - TU
-           X[k][j] <- X[k][j] + TU
-       JIKA rute berantai
-           X[i][j]  <- X[i][j]  - TU     // baris ER melepas
-           X[p][j]  <- X[p][j]  + TU     // dititipkan ke baris perantara
-           X[p][j2] <- X[p][j2] - TU     // baris perantara menyerahkan
-           X[k][j2] <- X[k][j2] + TU     // diterima baris NR
-   4e. Hitung ulang TA dan status semua baris
-       (TA baris perantara tidak berubah: masuk TU, keluar TU)
+B. ITERASI (Langkah 4 sampai 13)
+Langkah 4:  UNTUK setiap baris i
+                TA[i] <- jumlah alokasi baris i
+                status[i] <- ER jika TA[i] > S[i], NR jika TA[i] < S[i],
+                             SATISFIED jika TA[i] = S[i]
+Langkah 5:  JIKA tidak ada baris ER MAKA lanjut ke Langkah 14
+            // Langkah 6 sampai 8 diulang untuk setiap sel ER (Flowchart panel b)
+Langkah 6:  UNTUK setiap sel (i, j) dengan status[i] = ER dan X[i][j] > 0
+                UNTUK setiap baris k = NR
+                    Diff <- C[k][j] - C[i][j]          // rute langsung
+                B <- Diff langsung terkecil sel ini
+Langkah 7:      UNTUK setiap baris p = SATISFIED
+                    titip <- C[p][j] - C[i][j]
+                    smin  <- min (C[k][j2] - C[p][j2])  // X[p][j2] > 0, k = NR
+Langkah 7a:         JIKA titip + smin > B MAKA coret baris p (lewati)
+Langkah 7b:         UNTUK setiap kolom j2 != j dengan X[p][j2] > 0
+                        UNTUK setiap baris k = NR
+                            Diff <- titip + (C[k][j2] - C[p][j2])   // rute berantai
+Langkah 8:      Diff_cell <- min (B, semua Diff berantai)
+Langkah 9:  SDiff <- Diff_cell terkecil di antara semua sel ER
+Langkah 9a: JIKA seri MAKA pilih baris tujuan k dengan TC terbesar,
+            lalu rute langsung, lalu baris ER dengan indeks terkecil
+Langkah 10: Ambil sel terpilih beserta rutenya
+Langkah 11: TU <- min (TA[i] - S[i], S[k] - TA[k], X[i][j],
+                       X[p][j2] jika rute berantai)
+Langkah 12: JIKA rute terpilih langsung MAKA lanjut ke Langkah 13B
+            SELAIN ITU lanjut ke Langkah 13A
+Langkah 13A: X[i][j]  <- X[i][j]  - TU     // baris ER melepas
+             X[p][j]  <- X[p][j]  + TU     // dititipkan ke baris perantara
+             X[p][j2] <- X[p][j2] - TU     // baris perantara menyerahkan
+             X[k][j2] <- X[k][j2] + TU     // diterima baris NR
+Langkah 13B: X[i][j] <- X[i][j] - TU
+             X[k][j] <- X[k][j] + TU
+            KEMBALI ke Langkah 4   // TA baris perantara tidak berubah: masuk TU, keluar TU
 
-C. SELESAI
-5. TCC <- jumlah C[i][j] x X[i][j] untuk semua sel
-6. CETAK alokasi X dan TCC
+C. SELESAI (Langkah 14)
+Langkah 14: TCC <- jumlah C[i][j] x X[i][j] untuk semua sel
+            CETAK alokasi X dan TCC
 ```
 
 ---
@@ -374,6 +387,8 @@ Catatan kesesuaian dengan metode pada bagian 3:
 ## 8. Contoh Perhitungan Langkah demi Langkah
 
 Contoh memakai dataset [`G3_P13.txt`](69/G3_P13.txt) berukuran 3×4. Contoh ini membutuhkan tiga iterasi: iterasi pertama dan kedua memakai rute langsung, iterasi ketiga memakai rute berantai.
+
+Setiap langkah pada contoh diberi nomor yang sama dengan langkah pada daftar langkah (bagian 5), kotak pada flowchart (bagian 4), dan baris pada pseudocode (bagian 6), sehingga pembaca dapat mengikuti langkah yang sama di ketiganya. Langkah 6 sampai 8 digambarkan pada panel (b) flowchart dan diterapkan pada setiap sel ER.
 
 ### 8.1 Iterasi 1
 
@@ -1024,6 +1039,14 @@ Tabel ini hanya memuat dataset tempat CSM-Perantara belum optimal.
 | `G8_S05` | 22×21 | 1.621 | 1.586 | 2,21% | Tidak ada (semua metode gagal) |
 | `G8_S06` | 30×32 | 4.729 | 4.702 | 0,57% | Tidak ada (semua metode gagal) |
 
+Catatan iterasi program menunjukkan penyebab ketiga selisih ini. Biaya IBFS sama dengan biaya alokasi FLC awal ditambah $\sum \text{Diff} \times TU$ dari semua pemindahan, sehingga selisih muncul dari pemindahan ber-Diff besar.
+
+- **`G8_S03`** (13×13, 15 iterasi): tujuh pemindahan pertama ber-Diff 0 atau 1. Baris NR 3 masih kekurangan 30 unit, sehingga iterasi 12 sampai 15 memindahkan unit dengan Diff 6, 6, 6, dan 8. Keempat pemindahan ini menyumbang 204 dari 279 satuan $\text{Diff} \times TU$ (73%). Pemilihan *greedy* tidak dapat mengantisipasi hal ini.
+- **`G8_S05`** (22×21, 22 iterasi): lima pemindahan terakhir ber-Diff 3 sampai 5 dan menyumbang 85 dari 182 satuan (47%). Tiga di antaranya menuju baris 9.
+- **`G8_S06`** (30×32, 38 iterasi): empat pemindahan terakhir menuju baris 4 dengan Diff 8, 8, 9, dan 11.
+
+Selisih ini ditutup oleh sedikit iterasi Stepping-Stone, yaitu 2 iterasi perbaikan untuk `G8_S03`, 5 untuk `G8_S05`, dan 5 untuk `G8_S06`. Hal ini menunjukkan bahwa IBFS CSM-Perantara tetap dekat dengan solusi optimal.
+
 ### 10.8 Frequency of the Number of Optimal Cost Solutions (FNOCS)
 
 Tiap sel berisi jumlah dataset pada ukuran tersebut yang mencapai solusi optimal.
@@ -1175,7 +1198,7 @@ Fase Stepping-Stone dapat dipersingkat atau dilewati bila IBFS sudah optimal. Me
 ### 11.3 Keterbatasan
 
 - Ketiga dataset yang belum optimal (`G8_S03`, `G8_S05`, `G8_S06`) berukuran besar, 13×13 ke atas. Pada `G8_S05` dan `G8_S06` tidak ada metode pembanding yang optimal, sehingga konfigurasi ini tampaknya sulit bagi heuristik IBFS yang bersifat *greedy*. Pada `G8_S03` hanya IHW yang optimal.
-- Kemungkinan penyebabnya: pemindahan dipilih hanya berdasarkan Diff terkecil pada kondisi saat ini, sehingga pemindahan murah di awal bisa menyisakan kelebihan unit yang mahal untuk iterasi berikutnya.
+- Penyebabnya (bagian 10.7): pemindahan dipilih hanya berdasarkan Diff terkecil pada kondisi saat ini, sehingga pemindahan murah di awal menyisakan kekurangan baris NR yang hanya dapat dipenuhi dengan Diff besar pada iterasi terakhir.
 - Metode ini **heuristik**: IBFS tidak dijamin optimal.
 - Program hanya menangani masalah **seimbang**. Untuk masalah tidak seimbang perlu baris atau kolom *dummy*.
 - Program membatasi iterasi sampai 200 dan jumlah baris sampai 31 (penanda baris pada `used` memakai `int` 32 bit). Batas matriks adalah 100×100.
