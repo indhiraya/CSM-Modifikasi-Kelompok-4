@@ -38,9 +38,15 @@ static FILE * OUT;
  *   Untuk setiap sel ER (i, j):
  *     B = Diff langsung terkecil dari sel tersebut (rute ER -> NR di kolom yang sama).
  *   Untuk setiap baris Satisfied m yang akan dipakai sebagai perantara:
- *     titip = c[m][j] - c[i][j]
- *     JIKA titip > B  -> baris m dicoret untuk sel (i, j) ini, serahnya tidak dihitung.
- *   (pada MAXHOP = 3 aturan yang sama dipakai pada biaya sementara tiap tahap)
+ *     titip   = c[m][j] - c[i][j]
+ *     smin(m) = min(c[k][j2] - c[m][j2])  untuk semua kolom j2 dengan X[m][j2] > 0
+ *               dan semua baris NR k (biaya serah terkecil baris m)
+ *     JIKA titip + smin(m) > B -> baris m dicoret untuk sel (i, j) ini, serahnya tidak dihitung.
+ *   Biaya serah bisa negatif setelah ada pemindahan, sehingga titip saja tidak cukup:
+ *   titip + smin(m) adalah batas bawah semua Diff berantai lewat m, jadi rute yang dicoret
+ *   tidak mungkin lebih murah dari B dan hasilnya sama dengan BATAS = 0.
+ *   Pada MAXHOP = 3, smin(m) juga memperhitungkan serah ke baris Satisfied lain q
+ *   (c[q][j2] - c[m][j2] + smin(q)), sehingga batasnya tetap batas bawah.
  *   Tanda yang dipakai ">" (bukan ">="), sehingga rute berantai yang seri dengan B tetap diperiksa
  *   dan aturan seri better() tetap berlaku. BATAS = 0 -> aturan dimatikan (semua rute dicoba).
  */
@@ -119,6 +125,30 @@ static int maxhopNow = MAXHOP; /* batas panjang rute pada pencarian yang sedang 
 static int curB = 0, curBvalid = 0; /* batas B untuk sel ER yang sedang diperiksa */
 static int pruned[100], nPruned = 0; /* baris perantara yang dicoret oleh aturan batas */
 
+#define INF 1000000000
+
+/* biaya serah terkecil dari baris p (perantara) ke baris NR, paling banyak 'hops' langkah lagi.
+ * hops = 1 -> smin(p) pada paper: min(c[k][j2] - c[p][j2]), X[p][j2] > 0, k = NR.
+ * hops > 1 -> boleh lewat baris Satisfied lain q yang belum dipakai (MAXHOP = 3). */
+static int sminRow(int p, int used, int hops) {
+  int j2, k, best = INF;
+  for (j2 = 0; j2 < col; j2++) {
+    if (!supply[p][j2]) continue;
+    for (k = 0; k < row; k++) {
+      int c, rest;
+      if (used & (1 << k)) continue;
+      c = matrix[k][j2] - matrix[p][j2];
+      if (status[k] == 2) {
+        if (c < best) best = c;
+      } else if (status[k] == 1 && hops > 1) {
+        rest = sminRow(k, used | (1 << k), hops - 1);
+        if (rest < INF && c + rest < best) best = c + rest;
+      }
+    }
+  }
+  return best;
+}
+
 static void markPruned(int k) {
   int x;
   for (x = 0; x < nPruned; x++)
@@ -161,11 +191,13 @@ void dfs(int r, int cost, int used, int src, int forcedCol) {
     if (dup) continue;
     for (k = 0; k < row; k++) {
       if (used & (1 << k)) continue;
-      /* ATURAN BATAS: baris Satisfied dicoret jika biaya sementara (titip) > B */
-      if (BATAS && curBvalid && status[k] == 1 &&
-        cost + matrix[k][j] - matrix[r][j] > curB) {
-        markPruned(k);
-        continue;
+      /* ATURAN BATAS: baris Satisfied k dicoret jika titip + smin(k) > B */
+      if (BATAS && curBvalid && status[k] == 1 && cur.len + 1 < maxhopNow) {
+        int sm = sminRow(k, used | (1 << k), maxhopNow - cur.len - 1);
+        if (sm >= INF || cost + matrix[k][j] - matrix[r][j] + sm > curB) {
+          markPruned(k);
+          continue;
+        }
       }
       cur.from[cur.len] = r;
       cur.to[cur.len] = k;
@@ -213,7 +245,7 @@ int chooseMove(Route * best) {
         }
         memset( & cur, 0, sizeof(cur));
       }
-      /* tahap 2: rute langsung + berantai, baris yang titipnya > B dicoret */
+      /* tahap 2: rute langsung + berantai, baris dengan titip + smin > B dicoret */
       maxhopNow = MAXHOP;
       dfs(i, 0, 1 << i, i, j);
       /* tampilan: hitung ulang terbaik langsung (len=1) dan berantai (len>=2) */

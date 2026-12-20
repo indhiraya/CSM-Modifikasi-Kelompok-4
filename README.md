@@ -355,6 +355,7 @@ Implementasi ada pada [`CSMPerantara.c`](CSMPerantara.c) (bahasa C). Komponen ut
 | `updateStatus()` | Menentukan status baris: 1 = Satisfied, 2 = Need Supply, 3 = Excess Row |
 | `chooseMove()` | Untuk tiap sel ER menghitung Diff langsung dan Diff berantai, memilih rute terbaik, dan mencetak tabelnya |
 | `dfs()` | Mencari rute dari baris ER ke baris NR dengan maksimal `MAXHOP` langkah. Langkah pertama dikunci pada kolom $j$ sel ER, langkah berikutnya hanya lewat baris Satisfied |
+| `sminRow()` | Menghitung $s_{\min}(p)$, biaya serah terkecil dari baris perantara $p$ ke baris NR, untuk aturan batas biaya |
 | `record()` | Menghitung $TU$ suatu rute dan menyimpannya bila lebih baik |
 | `better()` | Aturan pembanding rute: Diff terkecil, TC baris tujuan terbesar, rute terpendek, baris ER terkecil |
 | `runFolder()` | Menjalankan semua file `.txt` dalam satu folder dan menulis hasil serta ringkasan ke `csmBaruBatas.txt` |
@@ -379,7 +380,7 @@ Jika baris tujuan berstatus NR, rute dicatat. Jika berstatus Satisfied dan jumla
 Catatan kesesuaian dengan metode pada bagian 3:
 
 - Aturan seri (`better()`) dan rumus $TU$ (`record()`) sama dengan bagian 3.4.
-- Aturan batas biaya (bagian 3.3) diatur dengan konstanta `BATAS` (default `1`, aktif). Untuk tiap sel ER, program lebih dulu menghitung $B$ dari rute langsung, lalu mencoret baris perantara yang biaya titipnya melebihi $B$. Nilai $B$ dan baris yang dicoret dicetak pada `STEP 4`. Kompilasi dengan `-DBATAS=0` untuk mematikan aturan ini.
+- Aturan batas biaya (bagian 3.3) diatur dengan konstanta `BATAS` (default `1`, aktif). Untuk tiap sel ER, program lebih dulu menghitung $B$ dari rute langsung, lalu mencoret baris perantara $p$ bila titip $+\ s_{\min}(p) > B$ (fungsi `sminRow()`). Pada `MAXHOP=3`, $s_{\min}(p)$ juga memperhitungkan serah lewat baris Satisfied kedua, sehingga tetap menjadi batas bawah. Karena itu hasil dengan `BATAS=1` dan `BATAS=0` selalu sama; aturan ini hanya mengurangi rute yang diperiksa. Nilai $B$ dan baris yang dicoret dicetak pada `STEP 4`. Kompilasi dengan `-DBATAS=0` untuk mematikan aturan ini.
 - Konstanta `MAXHOP` mengatur panjang rute: `1` hanya rute langsung, `2` satu baris perantara, `3` sampai dua baris perantara (default). Hasil pada bagian 10 diperoleh dengan pengaturan default.
 
 ---
